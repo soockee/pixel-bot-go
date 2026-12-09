@@ -15,6 +15,8 @@ type Settings struct {
 	ReelMethod             string `json:"reelMethod"`
 	InteractKey            string `json:"interactKey"`
 	WaterBuff              string `json:"waterBuff"`
+	Lure                   bool   `json:"lure"`
+	Food                   bool   `json:"food"`
 	ESP32Port              string `json:"esp32Port"`
 	IdleMoves              bool   `json:"idleMoves"`
 	Reposition             bool   `json:"reposition"`
@@ -36,7 +38,7 @@ func settingsOf(c *config.Config) Settings {
 	return Settings{
 		CastKey:    c.CastKey,
 		ReelMethod: c.ReelMethod, InteractKey: c.InteractKey, ESP32Port: c.ESP32Port,
-		WaterBuff: c.WaterBuff,
+		WaterBuff: c.WaterBuff, Lure: c.Lure, Food: c.Food,
 		IdleMoves: c.IdleMoves, Reposition: c.Reposition,
 		MaxFailedCasts: c.MaxFailedCasts, MaxSessionMinutes: c.MaxSessionMinutes,
 		Schedule: c.Schedule, PlayMinMinutes: c.PlayMinMinutes, PlayMaxMinutes: c.PlayMaxMinutes,
@@ -68,7 +70,7 @@ func (s Settings) apply(c config.Config) (config.Config, error) {
 	}
 	c.CastKey = s.CastKey
 	c.ReelMethod, c.InteractKey, c.ESP32Port = s.ReelMethod, s.InteractKey, port
-	c.WaterBuff = s.WaterBuff
+	c.WaterBuff, c.Lure, c.Food = s.WaterBuff, s.Lure, s.Food
 	c.MaxFailedCasts, c.MaxSessionMinutes = s.MaxFailedCasts, s.MaxSessionMinutes
 	c.IdleMoves, c.Reposition = s.IdleMoves, s.Reposition
 	c.Schedule = s.Schedule

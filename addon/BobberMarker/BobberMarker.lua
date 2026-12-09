@@ -121,7 +121,9 @@ end
 -- Tells Go Fish how each cast ended, so it can count catches and tell a reel
 -- on a false bite ("No fish are hooked") from a fish that got away. Yellow,
 -- cyan and yellow blocks under the in-world blocks, then a block whose red is
--- a counter that changes with every outcome and whose green is the outcome.
+-- a counter that changes with every outcome (0 before the first), whose green
+-- is the outcome, and whose blue is 154 while you eat buff food and are not
+-- yet Well Fed, so Go Fish waits for the meal, else 77.
 local outcomeSignal = CreateFrame("Frame");
 outcomeSignal:SetFrameStrata("TOOLTIP");
 outcomeSignal:Hide();
@@ -131,7 +133,8 @@ for i, rgb in ipairs({ { 1, 1, 0 }, { 0, 1, 1 }, { 1, 1, 0 }, { 0, 0, 0 } }) do
     block:SetColorTexture(rgb[1], rgb[2], rgb[3], 1);
     outcomeBlocks[i] = block;
 end
-local outcomeSequence = 0;
+local outcomeSequence, outcomeCode = 0, 0;
+local eating = false;
 -- The green of the last block for each outcome; Go Fish reads the same values.
 local OUTCOME_CAUGHT, OUTCOME_GOT_AWAY, OUTCOME_NOT_HOOKED = 64, 128, 192;
 
@@ -146,11 +149,22 @@ local function LayoutOutcomeSignal()
     end
 end
 
-local function ShowOutcome(code)
-    outcomeSequence = outcomeSequence % 255 + 1;
-    outcomeBlocks[4]:SetColorTexture(outcomeSequence / 255, code / 255, 77 / 255, 1);
+local function PaintOutcome()
+    outcomeBlocks[4]:SetColorTexture(outcomeSequence / 255, outcomeCode / 255, (eating and 154 or 77) / 255, 1);
     LayoutOutcomeSignal();
     outcomeSignal:Show();
+end
+
+local function ShowOutcome(code)
+    outcomeSequence, outcomeCode = outcomeSequence % 255 + 1, code;
+    PaintOutcome();
+end
+
+local function SetEating(on)
+    if on ~= eating then
+        eating = on;
+        PaintOutcome();
+    end
 end
 
 -- The game's messages for a fish that got away and for a reel with nothing on
@@ -342,7 +356,7 @@ end
 -- Interact key, and the Logout key when it takes breaks. Its installer writes
 -- them into BobberMarkerKeys (Keys.lua, loaded before this file), and this puts
 -- them to work in the game so nobody has to: a macro that casts Fishing (or the
--- water buff, see CastBody) on the Cast key, the game's own Interact action on the Interact key, and a macro
+-- water buff, a lure or buff food, see CastBody) on the Cast key, the game's own Interact action on the Interact key, and a macro
 -- that logs out on the Logout key. Macros and bindings cannot change in combat, so
 -- this waits for it to end. It changes only what differs and never writes to the
 -- chat; what went wrong is kept in keyProblems for /bobbermarker to show.
@@ -384,11 +398,27 @@ local WATER_BUFFS = {
 };
 local RENEW_BEFORE = 45; -- seconds; a cast and its wait for a bite take up to about 30
 local BUFF_POLL = 5;     -- seconds between checks of the time left
-local renewing = false;  -- whether the Cast macro casts the buff
+local castWant;          -- what the Cast macro does instead of Fishing: nil, "buff", "lure" or "food"
+local castItem;          -- the lure or food it uses
 local buffProblem;       -- why the buff cannot be renewed, for /bobbermarker
 
+local function Keys()
+	return type(BobberMarkerKeys) == "table" and BobberMarkerKeys or {};
+end
+
 local function WaterBuff()
-	return type(BobberMarkerKeys) == "table" and WATER_BUFFS[BobberMarkerKeys.buff];
+	return WATER_BUFFS[Keys().buff];
+end
+
+local function ItemCount(id)
+	local count = C_Item and C_Item.GetItemCount and C_Item.GetItemCount(id) or GetItemCount(id);
+	return count or 0;
+end
+
+-- Whether you can use item id now: level and skill met.
+local function Usable(id)
+	local usable = (C_Item and C_Item.IsUsableItem or IsUsableItem)(id);
+	return usable and true or false;
 end
 
 -- Seconds left on the player's aura id, 0 without it. An unreadable or endless
@@ -423,8 +453,7 @@ end
 -- reagent), or an elixir is in the bags.
 local function CanRenew(buff)
 	if buff.item then
-		local count = C_Item and C_Item.GetItemCount and C_Item.GetItemCount(buff.item) or GetItemCount(buff.item);
-		return (count or 0) > 0;
+		return ItemCount(buff.item) > 0;
 	end
 	if not IsPlayerSpell(buff.spell) then
 		return false;
@@ -453,10 +482,154 @@ local function NeedsRenew()
 	return false;
 end
 
--- The Cast macro: Fishing, or the water buff while it needs renewing.
+-- Lures for the fishing pole, best first: Aquadynamic Fish Attractor, Bright
+-- Baubles, Flesh Eating Worm, Aquadynamic Fish Lens, Nightcrawlers, Shiny Bauble.
+local LURES = { 6533, 6532, 7307, 6811, 6530, 6529 };
+
+-- The best lure in the bags while the pole has none and Lure is on.
+local function LureToApply()
+	if not Keys().lure or GetWeaponEnchantInfo() then
+		return nil;
+	end
+	for _, id in ipairs(LURES) do
+		if ItemCount(id) > 0 and Usable(id) then
+			return id;
+		end
+	end
+end
+
+-- Spell IDs whose names, in the game's language, are the Well Fed buff and
+-- the eating aura.
+local WELL_FED, EATING = 19705, 433;
+
+local function HasBuff(name)
+	if AuraUtil and AuraUtil.FindAuraByName then
+		return AuraUtil.FindAuraByName(name, "player", "HELPFUL") ~= nil;
+	end
+	for i = 1, 40 do
+		local buff = UnitBuff("player", i);
+		if not buff then
+			return false;
+		end
+		if buff == name then
+			return true;
+		end
+	end
+	return false;
+end
+
+local function WellFed()
+	return HasBuff(SpellName(WELL_FED, "Well Fed"));
+end
+
+-- Whether you eat buff food and are not yet Well Fed; Go Fish waits meanwhile.
+local function Eating()
+	return Keys().food and HasBuff(SpellName(EATING, "Food")) and not WellFed() or false;
+end
+
+local scanner;
+-- The text lines of item id's tooltip; empty while the game has not loaded it.
+local function TooltipLines(id)
+	local lines = {};
+	if C_TooltipInfo and C_TooltipInfo.GetItemByID then
+		local data = C_TooltipInfo.GetItemByID(id);
+		for _, line in ipairs(data and data.lines or {}) do
+			lines[#lines + 1] = line.leftText;
+		end
+		return lines;
+	end
+	scanner = scanner or CreateFrame("GameTooltip", "BobberMarkerScan", nil, "GameTooltipTemplate");
+	scanner:SetOwner(WorldFrame, "ANCHOR_NONE");
+	scanner:ClearLines();
+	scanner:SetItemByID(id);
+	for i = 1, scanner:NumLines() do
+		local text = _G["BobberMarkerScanTextLeft" .. i];
+		lines[#lines + 1] = text and text:GetText();
+	end
+	return lines;
+end
+
+-- Whether item id is food whose tooltip promises Well Fed, kept per item.
+-- shortcut: matches the English "well fed" and the buff's own name, so a
+-- client whose tooltip words it otherwise finds no food; add its wording then.
+local buffFood = {};
+local function IsBuffFood(id)
+	if buffFood[id] ~= nil then
+		return buffFood[id];
+	end
+	local _, _, _, _, _, classID = (C_Item and C_Item.GetItemInfoInstant or GetItemInfoInstant)(id);
+	if classID ~= 0 then -- only consumables: a cooking recipe mentions Well Fed too
+		buffFood[id] = false;
+		return false;
+	end
+	local lines = TooltipLines(id);
+	if #lines == 0 then
+		return false; -- asked again on the next check
+	end
+	local wanted = { "well fed", SpellName(WELL_FED, "Well Fed"):lower() };
+	buffFood[id] = false;
+	for _, text in ipairs(lines) do
+		if type(text) == "string" and Readable(text) then
+			text = text:lower();
+			for _, word in ipairs(wanted) do
+				if text:find(word, 1, true) then
+					buffFood[id] = true;
+				end
+			end
+		end
+	end
+	return buffFood[id];
+end
+
+local function BagSlots(bag)
+	return (C_Container and C_Container.GetContainerNumSlots or GetContainerNumSlots)(bag) or 0;
+end
+
+local function BagItem(bag, slot)
+	return (C_Container and C_Container.GetContainerItemID or GetContainerItemID)(bag, slot);
+end
+
+-- Buff food from the bags while you are not Well Fed, not eating and Food is on.
+local function FoodToEat()
+	if not Keys().food or WellFed() or HasBuff(SpellName(EATING, "Food")) then
+		return nil;
+	end
+	for bag = 0, 4 do
+		for slot = 1, BagSlots(bag) do
+			local id = BagItem(bag, slot);
+			if id and IsBuffFood(id) and Usable(id) then
+				return id;
+			end
+		end
+	end
+end
+
+-- What the Cast macro does instead of Fishing, first need first: the water
+-- buff keeps you out of the water, the lure lasts 10 minutes, the food 15.
+local function Want()
+	if NeedsRenew() then
+		return "buff";
+	end
+	local lure = LureToApply();
+	if lure then
+		return "lure", lure;
+	end
+	local food = FoodToEat();
+	if food then
+		return "food", food;
+	end
+end
+
+-- The Cast macro: Fishing, or what Want asks for.
 local function CastBody()
+	if castWant == "lure" then
+		return "#showtooltip\n/use item:" .. castItem .. "\n/use 16";
+	end
+	if castWant == "food" then
+		return "#showtooltip\n/use item:" .. castItem;
+	end
 	local buff = WaterBuff();
-	if not renewing or not buff then
+	if castWant ~= "buff" or not buff then
 		return "#showtooltip\n/cast " .. SpellName(FISHING, "Fishing");
 	end
 	if buff.item then
@@ -566,14 +739,25 @@ end
 -- Events and the slash command
 ---------------------------------------------------------------------------
 
--- Points the Cast macro at what the water buff needs. A failure keeps fishing.
-local function CheckBuff()
-	local ok, want = pcall(NeedsRenew);
-	want = ok and want;
-	if want ~= renewing then
-		renewing = want;
+-- Whether any of the water buff, lures or food is on.
+local function Upkeep()
+	local keys = Keys();
+	return WaterBuff() or keys.lure or keys.food;
+end
+
+-- Points the Cast macro at what Want asks for, and shows whether you eat. A
+-- failure keeps fishing. With setUp the keys are set up even without a change.
+local function CheckCast(setUp)
+	local ok, want, item = pcall(Want);
+	if not ok then
+		want, item = nil, nil;
+	end
+	if setUp or want ~= castWant or item ~= castItem then
+		castWant, castItem = want, item;
 		TrySetUpKeys(); -- in combat it waits for PLAYER_REGEN_ENABLED
 	end
+	local eatingOk, on = pcall(Eating);
+	SetEating(eatingOk and on);
 end
 
 local handlers = {};
@@ -587,9 +771,7 @@ end
 
 function handlers.PLAYER_ENTERING_WORLD()
 	LayoutWorldSignal();
-	local ok, want = pcall(NeedsRenew);
-	renewing = ok and want;
-	TrySetUpKeys();
+	CheckCast(true);
 	if IsChanneling() then
 		StartFishing();
 	else
@@ -604,10 +786,12 @@ function handlers.PLAYER_REGEN_ENABLED()
 end
 
 function handlers.UNIT_AURA(unit)
-	if unit == "player" and WaterBuff() then
-		CheckBuff();
+	if unit == "player" and Upkeep() then
+		CheckCast();
 	end
 end
+-- A lure going on the pole.
+handlers.UNIT_INVENTORY_CHANGED = handlers.UNIT_AURA;
 
 function handlers.UNIT_SPELLCAST_CHANNEL_START(unit)
 	if unit == "player" then
@@ -670,8 +854,8 @@ for event in pairs(handlers) do
 end
 -- The time left runs out without an event.
 C_Timer.NewTicker(BUFF_POLL, function()
-	if db and WaterBuff() then
-		CheckBuff();
+	if db and Upkeep() then
+		CheckCast();
 	end
 end);
 
