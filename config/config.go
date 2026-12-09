@@ -29,6 +29,10 @@ const FilePath = "pixle_bot_config.json"
 // (KeptLogPath).
 const LogPath = "pixel_bot_logs.json"
 
+// CrashPath collects the message and goroutine stacks of every crash, which
+// the log cannot record, beside LogPath. Crashes append, so a restart keeps them.
+const CrashPath = "pixel_bot_crash.txt"
+
 // LogsKept is how many starts' logs are kept, the current one included.
 const LogsKept = 3
 

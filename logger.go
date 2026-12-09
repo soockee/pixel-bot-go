@@ -3,6 +3,7 @@ package main
 import (
 	"log/slog"
 	"os"
+	"runtime/debug"
 	"sync"
 
 	"github.com/soocke/pixel-bot-go/config"
@@ -21,6 +22,17 @@ func NewLogger() *slog.Logger {
 		return slog.New(slog.NewJSONHandler(os.Stdout, opts))
 	}
 	return slog.New(slog.NewJSONHandler(w, opts))
+}
+
+// keepCrashes makes the runtime append a fatal panic and every goroutine's
+// stack to config.CrashPath: the release build has no console, so stderr is lost.
+func keepCrashes() error {
+	f, err := os.OpenFile(config.CrashPath, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
+	if err != nil {
+		return err
+	}
+	defer f.Close() // SetCrashOutput keeps its own copy of the file
+	return debug.SetCrashOutput(f, debug.CrashOptions{})
 }
 
 // logLimit is the size at which a run starts the next log file; the detail

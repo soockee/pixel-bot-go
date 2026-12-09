@@ -13,7 +13,8 @@ Go Fish keeps its settings and logs in the folder you start it from, usually the
 | `pixle_bot_config.json` | Your settings, where the overlay sits, and your catch totals for the thank-you note | Yes, Go Fish starts with the defaults and counts from zero |
 | `pixel_bot_logs.json` | What Go Fish did since it started. A log that grows past 20 MB moves on to a fresh one | Yes |
 | `pixel_bot_logs.1.json`, `pixel_bot_logs.2.json` | The logs of the two starts before, so a problem report still has them after a restart | Yes |
-| `go-fish-report-` with a date and time, ending in `.zip` | A report file you saved under **Settings → Report file**: the logs, your settings and a summary | Yes, once you have shared it |
+| `pixel_bot_crash.txt` | What went wrong each time Go Fish closed by itself, made only when that happens | Yes |
+| `go-fish-report-` with a date and time, ending in `.zip` | A report file you saved under **Settings → Report file**: the logs, the crash file, your settings and a summary | Yes, once you have shared it |
 | `datasets\` | Recordings, made only in developer mode | Yes, unless you still want to share them |
 | The Go Fish file ending in `.old` | The previous version, right after an update | Removed by itself at the next start |
 

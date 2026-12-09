@@ -147,6 +147,9 @@ func main() {
 	logger := NewLogger()
 	slog.SetDefault(logger)
 	logger.Info("Go Fish started", "version", update.Version, "debug", debugEnabled, "dry_run", cfg.DryRun)
+	if err := keepCrashes(); err != nil {
+		logger.Warn("crashes will not be recorded", "error", err)
+	}
 	if timing != nil {
 		logger.Info("timing profile loaded", "dry_run", cfg.DryRun, "seed", *timingSeed)
 	}
