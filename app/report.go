@@ -37,7 +37,7 @@ func writeReport(path, details string) (err error) {
 	if _, err := io.WriteString(w, details); err != nil {
 		return err
 	}
-	files := []string{config.FilePath}
+	files := []string{config.FilePath, config.CrashPath}
 	for n := range config.LogsKept {
 		files = append(files, config.KeptLogPath(config.LogPath, n))
 	}
