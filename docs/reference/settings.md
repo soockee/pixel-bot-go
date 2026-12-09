@@ -9,6 +9,8 @@ order: 1
 | **Fishing keys** | | |
 | Cast key | F9 | The key or mouse side button Go Fish presses to cast Fishing. Must match the game. |
 | Water walking | Off | Keeps Water Walking, Levitate or the Elixir of Water Walking up, so you can fish on water: the Cast key renews the buff once when it is gone or about to end. See [Change keys and limits](../how-to/settings.md#fishing-keys). |
+| Apply lures | Off | When your fishing pole has no lure, the Cast key applies the best lure from your bags once instead of fishing. |
+| Eat buff food | Off | When you are not Well Fed, the Cast key eats buff food from your bags once, and Go Fish waits for the meal before it fishes on. |
 | **Reeling** | | |
 | Reel method | Right click | Right-click the marked bobber, or press your Interact key without moving the cursor. |
 | Interact key | F10 | A spare key for the Interact reel method. Bobber Marker binds it to **Interact With Target** in WoW. It must differ from the Cast key. |

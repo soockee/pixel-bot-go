@@ -59,6 +59,9 @@ func TestKeysFollowTheSettings(t *testing.T) {
 	if _, current := State(game, Keys{Cast: "F3", Interact: "F", Buff: "water_walking"}); current {
 		t.Fatal("a new water buff left the addon current")
 	}
+	if _, current := State(game, Keys{Cast: "F3", Interact: "F", Lure: true}); current {
+		t.Fatal("turning lures on left the addon current")
+	}
 	if err := Install(game, Keys{Cast: "F4"}); err != nil {
 		t.Fatal(err)
 	}

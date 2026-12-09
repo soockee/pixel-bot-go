@@ -22,6 +22,8 @@ const groups: { title: string; show?: "debug"; fields: Field[] }[] = [
     fields: [
       { key: "castKey", label: "Cast key", hint: "Choose a key or mouse side button. Bobber Marker binds it to Fishing in WoW.", kind: "key" },
       { key: "waterBuff", label: "Water walking", hint: "Fish standing on water. When the buff is gone or about to end, the Cast key renews it once instead of fishing.", kind: "waterBuff" },
+      { key: "lure", label: "Apply lures", hint: "When your fishing pole has no lure and one is in your bags, the Cast key applies the best one once instead of fishing.", kind: "switch" },
+      { key: "food", label: "Eat buff food", hint: "When you are not Well Fed and buff food is in your bags, the Cast key eats it once. Go Fish waits for the meal, then fishes on.", kind: "switch" },
     ],
   },
   {
