@@ -173,6 +173,7 @@ type run struct {
 	lastErr             string
 	outcomePoll         time.Time
 	outcomes            outcomes
+	eating              bool // the last eating flag sent to the FSM
 }
 
 func (r *run) loop(ctx context.Context, done chan<- struct{}, closeBoard func()) {

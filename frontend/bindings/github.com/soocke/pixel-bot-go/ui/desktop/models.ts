@@ -39,6 +39,8 @@ export interface Settings {
     "reelMethod": string;
     "interactKey": string;
     "waterBuff": string;
+    "lure": boolean;
+    "food": boolean;
     "esp32Port": string;
     "idleMoves": boolean;
     "reposition": boolean;

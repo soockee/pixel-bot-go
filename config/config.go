@@ -80,6 +80,12 @@ type Config struct {
 	// WaterBuff is one of WaterBuffs, or "" for none. Bobber Marker turns the
 	// Cast macro into renewing it while it is missing or about to run out.
 	WaterBuff string `json:"water_buff,omitempty"`
+	// Lure has Bobber Marker turn the Cast macro into applying the best lure in
+	// the bags while the fishing pole has none.
+	Lure bool `json:"lure,omitempty"`
+	// Food has Bobber Marker turn the Cast macro into eating buff food from the
+	// bags while the character is not Well Fed; the run waits for the meal.
+	Food bool `json:"food,omitempty"`
 	// ESP32Port selects the required serial BLE keyboard backend. AUTO finds the board.
 	ESP32Port string `json:"esp32_port,omitempty"`
 	// IdleMoves lets the pointer glance round the game window while the bobber
