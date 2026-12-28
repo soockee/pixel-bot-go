@@ -43,11 +43,11 @@ const keysFile = "Keys.lua"
 
 // Keys are the bindings Go Fish presses, in the game's names (see BindingKey).
 // An empty key is not bound. Buff is the water buff the Cast macro keeps up
-// (config.WaterBuffs), "" for none. Lure and Food let the Cast macro apply a
-// lure and eat buff food from the bags.
+// (config.WaterBuffs), "" for none. Lure lets the Cast macro apply a lure, and
+// Food names the buff food it eats from the bags, "" for none.
 type Keys struct {
-	Cast, Interact, Logout, Buff string
-	Lure, Food                   bool
+	Cast, Interact, Logout, Buff, Food string
+	Lure                               bool
 }
 
 // BindingKey converts a Go Fish key name (a letter, a digit, F1 to F12, Mouse4
@@ -73,7 +73,7 @@ func BindingKey(name string) string {
 
 func keysLua(k Keys) []byte {
 	return fmt.Appendf(nil, "-- Written by Go Fish when it installs the addon: the keys it presses.\n"+
-		"BobberMarkerKeys = { cast = %q, interact = %q, logout = %q, buff = %q, lure = %t, food = %t };\n",
+		"BobberMarkerKeys = { cast = %q, interact = %q, logout = %q, buff = %q, lure = %t, food = %q };\n",
 		k.Cast, k.Interact, k.Logout, k.Buff, k.Lure, k.Food)
 }
 

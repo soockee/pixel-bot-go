@@ -16,7 +16,7 @@ type Settings struct {
 	InteractKey            string `json:"interactKey"`
 	WaterBuff              string `json:"waterBuff"`
 	Lure                   bool   `json:"lure"`
-	Food                   bool   `json:"food"`
+	BuffFood               string `json:"buffFood"`
 	ESP32Port              string `json:"esp32Port"`
 	IdleMoves              bool   `json:"idleMoves"`
 	Reposition             bool   `json:"reposition"`
@@ -38,7 +38,7 @@ func settingsOf(c *config.Config) Settings {
 	return Settings{
 		CastKey:    c.CastKey,
 		ReelMethod: c.ReelMethod, InteractKey: c.InteractKey, ESP32Port: c.ESP32Port,
-		WaterBuff: c.WaterBuff, Lure: c.Lure, Food: c.Food,
+		WaterBuff: c.WaterBuff, Lure: c.Lure, BuffFood: c.BuffFood,
 		IdleMoves: c.IdleMoves, Reposition: c.Reposition,
 		MaxFailedCasts: c.MaxFailedCasts, MaxSessionMinutes: c.MaxSessionMinutes,
 		Schedule: c.Schedule, PlayMinMinutes: c.PlayMinMinutes, PlayMaxMinutes: c.PlayMaxMinutes,
@@ -64,13 +64,14 @@ func (s Settings) apply(c config.Config) (config.Config, error) {
 		return c, err
 	}
 	check(s.WaterBuff == "" || slices.Contains(config.WaterBuffs, s.WaterBuff), "Water walking")
+	check(config.ValidFoodName(strings.TrimSpace(s.BuffFood)), "Buff food")
 	check(strings.TrimSpace(s.RecordDir) != "", "Recording folder")
 	if len(invalid) > 0 {
 		return c, errors.New("not saved, invalid: " + strings.Join(invalid, ", "))
 	}
 	c.CastKey = s.CastKey
 	c.ReelMethod, c.InteractKey, c.ESP32Port = s.ReelMethod, s.InteractKey, port
-	c.WaterBuff, c.Lure, c.Food = s.WaterBuff, s.Lure, s.Food
+	c.WaterBuff, c.Lure, c.BuffFood = s.WaterBuff, s.Lure, strings.TrimSpace(s.BuffFood)
 	c.MaxFailedCasts, c.MaxSessionMinutes = s.MaxFailedCasts, s.MaxSessionMinutes
 	c.IdleMoves, c.Reposition = s.IdleMoves, s.Reposition
 	c.Schedule = s.Schedule

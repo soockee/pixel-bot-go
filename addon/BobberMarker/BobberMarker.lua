@@ -522,9 +522,17 @@ local function WellFed()
 	return HasBuff(SpellName(WELL_FED, "Well Fed"));
 end
 
+-- The buff food Go Fish names in Keys.lua, lower case, or nil for none.
+local function FoodName()
+	local name = Keys().food;
+	if type(name) == "string" and name ~= "" then
+		return name:lower();
+	end
+end
+
 -- Whether you eat buff food and are not yet Well Fed; Go Fish waits meanwhile.
 local function Eating()
-	return Keys().food and HasBuff(SpellName(EATING, "Food")) and not WellFed() or false;
+	return FoodName() and HasBuff(SpellName(EATING, "Food")) and not WellFed() or false;
 end
 
 local scanner;
@@ -589,15 +597,24 @@ local function BagItem(bag, slot)
 	return (C_Container and C_Container.GetContainerItemID or GetContainerItemID)(bag, slot);
 end
 
--- Buff food from the bags while you are not Well Fed, not eating and Food is on.
+-- The item's name, nil while the game has not loaded it.
+local function ItemName(id)
+	local name = (C_Item and C_Item.GetItemNameByID or GetItemInfo)(id);
+	return type(name) == "string" and name:lower() or nil;
+end
+
+-- The named buff food from the bags while you are not Well Fed and not
+-- eating. Food of that name must also promise Well Fed, so a wrong name eats
+-- nothing instead of the same item on every cast.
 local function FoodToEat()
-	if not Keys().food or WellFed() or HasBuff(SpellName(EATING, "Food")) then
+	local wanted = FoodName();
+	if not wanted or WellFed() or HasBuff(SpellName(EATING, "Food")) then
 		return nil;
 	end
 	for bag = 0, 4 do
 		for slot = 1, BagSlots(bag) do
 			local id = BagItem(bag, slot);
-			if id and IsBuffFood(id) and Usable(id) then
+			if id and ItemName(id) == wanted and IsBuffFood(id) and Usable(id) then
 				return id;
 			end
 		end
@@ -742,7 +759,7 @@ end
 -- Whether any of the water buff, lures or food is on.
 local function Upkeep()
 	local keys = Keys();
-	return WaterBuff() or keys.lure or keys.food;
+	return WaterBuff() or keys.lure or FoodName();
 end
 
 -- Points the Cast macro at what Want asks for, and shows whether you eat. A

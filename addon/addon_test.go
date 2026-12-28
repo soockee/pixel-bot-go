@@ -62,6 +62,9 @@ func TestKeysFollowTheSettings(t *testing.T) {
 	if _, current := State(game, Keys{Cast: "F3", Interact: "F", Lure: true}); current {
 		t.Fatal("turning lures on left the addon current")
 	}
+	if _, current := State(game, Keys{Cast: "F3", Interact: "F", Food: "Smoked Sagefish"}); current {
+		t.Fatal("choosing a buff food left the addon current")
+	}
 	if err := Install(game, Keys{Cast: "F4"}); err != nil {
 		t.Fatal(err)
 	}

@@ -34,6 +34,9 @@ func TestValidateClamps(t *testing.T) {
 		{"empty record folder", func(c *Config) { c.RecordDir = "" }, func(c *Config) any { return c.RecordDir }, "datasets"},
 		{"session limit unset", func(c *Config) { c.MaxSessionMinutes = 0 }, func(c *Config) any { return c.MaxSessionMinutes }, 60},
 		{"unknown water buff", func(c *Config) { c.WaterBuff = "flying" }, func(c *Config) any { return c.WaterBuff }, ""},
+		{"buff food trimmed", func(c *Config) { c.BuffFood = " Smoked Sagefish " }, func(c *Config) any { return c.BuffFood }, "Smoked Sagefish"},
+		{"buff food with a control character", func(c *Config) { c.BuffFood = "Bread\x00" }, func(c *Config) any { return c.BuffFood }, ""},
+		{"buff food with a hidden character", func(c *Config) { c.BuffFood = "Bread\u200b" }, func(c *Config) any { return c.BuffFood }, ""},
 		{"known water buff", func(c *Config) { c.WaterBuff = "levitate" }, func(c *Config) any { return c.WaterBuff }, "levitate"},
 	}
 	for _, tt := range tests {

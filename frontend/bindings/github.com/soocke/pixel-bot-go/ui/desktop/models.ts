@@ -40,7 +40,7 @@ export interface Settings {
     "interactKey": string;
     "waterBuff": string;
     "lure": boolean;
-    "food": boolean;
+    "buffFood": string;
     "esp32Port": string;
     "idleMoves": boolean;
     "reposition": boolean;

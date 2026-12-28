@@ -7,7 +7,9 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
+	"unicode/utf8"
 )
 
 // CheckSchedule validates the play and break ranges. The Logout key is
@@ -83,9 +85,10 @@ type Config struct {
 	// Lure has Bobber Marker turn the Cast macro into applying the best lure in
 	// the bags while the fishing pole has none.
 	Lure bool `json:"lure,omitempty"`
-	// Food has Bobber Marker turn the Cast macro into eating buff food from the
-	// bags while the character is not Well Fed; the run waits for the meal.
-	Food bool `json:"food,omitempty"`
+	// BuffFood names the food Bobber Marker has the Cast macro eat from the bags
+	// while the character is not Well Fed, "" for none; the run waits for the
+	// meal. Only food of that name whose tooltip promises Well Fed is eaten.
+	BuffFood string `json:"buff_food,omitempty"`
 	// ESP32Port selects the required serial BLE keyboard backend. AUTO finds the board.
 	ESP32Port string `json:"esp32_port,omitempty"`
 	// IdleMoves lets the pointer glance round the game window while the bobber
@@ -157,6 +160,13 @@ func DefaultConfig() *Config {
 	}
 }
 
+// ValidFoodName reports whether name can be a BuffFood: empty, or at most 100
+// bytes of printable text. Keys.lua quotes it for Lua 5.1, which cannot read
+// the escapes Go writes for anything else.
+func ValidFoodName(name string) bool {
+	return len(name) <= 100 && utf8.ValidString(name) && !strings.ContainsFunc(name, func(r rune) bool { return !strconv.IsPrint(r) })
+}
+
 // Validate clamps/normalizes values to safe ranges.
 func (c *Config) Validate() error {
 	d := DefaultConfig()
@@ -169,6 +179,9 @@ func (c *Config) Validate() error {
 	c.InteractKey = strings.TrimSpace(c.InteractKey)
 	if !slices.Contains(WaterBuffs, c.WaterBuff) {
 		c.WaterBuff = ""
+	}
+	if c.BuffFood = strings.TrimSpace(c.BuffFood); !ValidFoodName(c.BuffFood) {
+		c.BuffFood = ""
 	}
 	c.ESP32Port = strings.ToUpper(strings.TrimSpace(c.ESP32Port))
 	if c.OverlayX < 0 || c.OverlayX > 1 {
