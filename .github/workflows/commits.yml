@@ -1,0 +1,38 @@
+name: Commit messages
+
+# The first line must follow https://www.conventionalcommits.org, also in the title of a pull request.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  commit-messages:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check the new commits and the title
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          git cat-file -e "$BASE^{commit}" 2> /dev/null || BASE=HEAD~1 # after a force push
+          types='feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert'
+          rule="^($types)(\([a-z0-9._/-]+\))?!?: [^ ]"
+          # Git, GitHub and Dependabot write these themselves.
+          exempt='^(Merge |Revert "|(fixup|squash|amend)! |Bump .+ from .+ to )'
+          subjects=$(git log --no-merges --format=%s "$BASE..HEAD")
+          bad=$(printf '%s\n' "$subjects" "$TITLE" | grep -v '^$' | grep -vE "$rule|$exempt" || true)
+          [ -z "$bad" ] && exit 0
+          printf 'Not a conventional commit message: %s\n' "$bad"
+          echo "Write 'type: summary' or 'type(scope): summary'. Types: ${types//|/, }"
+          exit 1
