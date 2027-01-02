@@ -7,9 +7,12 @@ import (
 )
 
 // signal draws Bobber Marker's outcome blocks with counter seq and outcome o.
-func signal(seq uint8, o Outcome) *image.RGBA {
+func signal(seq uint8, o Outcome) *image.RGBA { return signalBlue(seq, o, 77) }
+
+// signalBlue draws the outcome blocks with blue as the last block's blue.
+func signalBlue(seq uint8, o Outcome, blue uint8) *image.RGBA {
 	img := image.NewRGBA(image.Rect(0, 0, 24, 6))
-	blocks := []color.RGBA{{255, 255, 0, 255}, {0, 255, 255, 255}, {255, 255, 0, 255}, {seq, uint8(o), 77, 255}}
+	blocks := []color.RGBA{{255, 255, 0, 255}, {0, 255, 255, 255}, {255, 255, 0, 255}, {seq, uint8(o), blue, 255}}
 	for i, c := range blocks {
 		for y := range 6 {
 			for x := range 6 {
@@ -22,16 +25,23 @@ func signal(seq uint8, o Outcome) *image.RGBA {
 
 func TestReadOutcome(t *testing.T) {
 	for _, o := range []Outcome{OutcomeCaught, OutcomeGotAway, OutcomeNotHooked} {
-		seq, got, ok := readOutcome(signal(7, o))
-		if !ok || seq != 7 || got != o {
-			t.Errorf("%s: read %d %s %v", o, seq, got, ok)
+		seq, got, eating, ok := readOutcome(signal(7, o))
+		if !ok || seq != 7 || got != o || eating {
+			t.Errorf("%s: read %d %s %v %v", o, seq, got, eating, ok)
 		}
 	}
-	if _, _, ok := readOutcome(image.NewRGBA(image.Rect(0, 0, 24, 6))); ok {
+	if _, _, _, ok := readOutcome(image.NewRGBA(image.Rect(0, 0, 24, 6))); ok {
 		t.Error("read an outcome from a black area")
 	}
-	if _, _, ok := readOutcome(signal(7, 100)); ok {
+	if _, _, _, ok := readOutcome(signal(7, 100)); ok {
 		t.Error("read an unknown outcome")
+	}
+	if seq, o, eating, ok := readOutcome(signalBlue(7, OutcomeCaught, eatingBlue)); !ok || seq != 7 || o != OutcomeCaught || !eating {
+		t.Errorf("eating after a catch: read %d %s %v %v", seq, o, eating, ok)
+	}
+	// A meal before the first outcome shows the blocks with counter 0.
+	if seq, o, eating, ok := readOutcome(signalBlue(0, OutcomeNone, eatingBlue)); !ok || seq != 0 || o != OutcomeNone || !eating {
+		t.Errorf("eating before an outcome: read %d %s %v %v", seq, o, eating, ok)
 	}
 }
 

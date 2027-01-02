@@ -17,6 +17,7 @@ import (
 
 const (
 	searchTimeout  = 5 * time.Second        // recast when no bobber appears
+	maxEating      = 35 * time.Second       // food lasts 30 s; a stuck eating flag must not stop the run
 	reelClickDelay = 300 * time.Millisecond // gives the cursor time to settle on the bobber
 	interactHold   = 40 * time.Millisecond
 )
@@ -56,6 +57,8 @@ type FishingFSM struct {
 	outcomesShown       bool          // Bobber Marker showed its outcome blocks this run
 	awaitOutcome        bool          // the cooldown about to start follows a reel that should bring an outcome
 	castPause           time.Duration // the pause before the next cast while the cooldown waits for the outcome
+	eating              bool          // Bobber Marker shows the character eats buff food
+	eatingSince         time.Time
 	nextReposition      int32
 	checkingReposition  bool
 	repositionAttempt   int
@@ -189,6 +192,7 @@ func (f *FishingFSM) handle(ev any) {
 			f.stats.notHooked.Store(0)
 			f.stats.failedInRow.Store(0)
 			f.outcomesShown = false
+			f.eating = false
 			f.checkingReposition = false
 			f.repositionLogout.Store(false)
 			f.planReposition()
@@ -210,6 +214,17 @@ func (f *FishingFSM) handle(ev any) {
 		if e.o != OutcomeNone && f.state == StateCooldown && f.castPause > 0 {
 			f.arm(f.castPause)
 			f.castPause = 0
+		}
+	case evtEating:
+		was := f.eating
+		f.eating = e.on
+		if e.on && !was {
+			f.eatingSince = time.Now()
+			f.logger.Info("eating, the cast waits")
+		}
+		// The meal brought Well Fed or ended: fish now, without counting a failed cast.
+		if was && !e.on && f.state == StateSearching {
+			f.recast()
 		}
 	case evtDeadline:
 		if e.gen == f.gen {
@@ -239,6 +254,7 @@ type (
 	evtAddListener       struct{ l FishingStateListener }
 	evtDeadline          struct{ gen uint64 }
 	evtOutcome           struct{ o Outcome }
+	evtEating            struct{ on bool }
 )
 
 // arm replaces the pending deadline with one d from now.
@@ -333,6 +349,11 @@ func (f *FishingFSM) wake() {
 func (f *FishingFSM) deadlineReached() {
 	switch f.state {
 	case StateSearching, StateMonitoring:
+		// A cast that started a meal brings no bobber; wait for the meal instead.
+		if f.state == StateSearching && f.eating && time.Since(f.eatingSince) < maxEating {
+			f.arm(searchTimeout)
+			return
+		}
 		f.castFailed()
 	case StateReeling:
 		f.finishReel()

@@ -263,6 +263,35 @@ func TestSearchTimeoutCasts(t *testing.T) {
 	})
 }
 
+// A cast that starts a meal brings no bobber: the search waits for the meal,
+// without counting failed casts, and casts as soon as it ends.
+func TestSearchWaitsWhileEating(t *testing.T) {
+	fsmTest(t, func(t *testing.T, m *FishingFSM, log *actionLog) {
+		m.EventAwaitFocus()
+		m.EventFocusAcquired()
+		time.Sleep(searchTimeout)
+		wantActions(t, log, "press")
+		m.send(evtEating{on: true})
+		time.Sleep(4 * searchTimeout)
+		wantActions(t, log, "press")
+		m.send(evtEating{on: false})
+		time.Sleep(time.Millisecond)
+		wantActions(t, log, "press", "press")
+		if s := m.Stats(); s.FailedInRow != 1 {
+			t.Fatalf("failed in a row = %d, want 1 (the first search only)", s.FailedInRow)
+		}
+	})
+	fsmTest(t, func(t *testing.T, m *FishingFSM, log *actionLog) {
+		m.EventAwaitFocus()
+		m.EventFocusAcquired()
+		m.send(evtEating{on: true}) // a flag that never clears
+		time.Sleep(maxEating - time.Millisecond)
+		wantActions(t, log)
+		time.Sleep(time.Millisecond)
+		wantActions(t, log, "press")
+	})
+}
+
 func TestMonitoringTimeoutCasts(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		cfg := testConfig()

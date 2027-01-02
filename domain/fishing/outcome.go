@@ -32,31 +32,40 @@ func (o Outcome) String() string {
 // the game window's client area: under the in-world blocks.
 var OutcomeSignalArea = image.Rect(8, 24, 32, 30)
 
+// The blue of the signal's last block: 77, or eatingBlue while the character
+// eats buff food and is not yet Well Fed.
+const eatingBlue = 154
+
 // readOutcome reads a capture of OutcomeSignalArea: yellow, cyan and yellow
-// blocks, then a block whose red counts outcomes and whose green is the
-// outcome. It reports false when the blocks are not there.
-func readOutcome(img *image.RGBA) (seq uint8, o Outcome, ok bool) {
+// blocks, then a block whose red counts outcomes (0 before the first), whose
+// green is the outcome and whose blue says whether the character eats. It
+// reports false when the blocks are not there.
+func readOutcome(img *image.RGBA) (seq uint8, o Outcome, eating, ok bool) {
 	if img == nil || img.Bounds().Dx() < 24 || img.Bounds().Dy() < 6 {
-		return 0, OutcomeNone, false
+		return 0, OutcomeNone, false, false
 	}
 	near := func(a, b uint8) bool { return max(a, b)-min(a, b) <= 24 }
 	origin := img.Bounds().Min
 	for i, rgb := range [3][3]uint8{{255, 255, 0}, {0, 255, 255}, {255, 255, 0}} {
 		c := img.RGBAAt(origin.X+3+i*6, origin.Y+3)
 		if !near(c.R, rgb[0]) || !near(c.G, rgb[1]) || !near(c.B, rgb[2]) {
-			return 0, OutcomeNone, false
+			return 0, OutcomeNone, false, false
 		}
 	}
 	data := img.RGBAAt(origin.X+21, origin.Y+3)
-	if !near(data.B, 77) || data.R == 0 {
-		return 0, OutcomeNone, false
+	eating = near(data.B, eatingBlue)
+	if !eating && !near(data.B, 77) {
+		return 0, OutcomeNone, false, false
+	}
+	if data.R == 0 {
+		return 0, OutcomeNone, eating, true
 	}
 	for _, known := range []Outcome{OutcomeCaught, OutcomeGotAway, OutcomeNotHooked} {
 		if near(data.G, uint8(known)) {
-			return data.R, known, true
+			return data.R, known, eating, true
 		}
 	}
-	return 0, OutcomeNone, false
+	return 0, OutcomeNone, false, false
 }
 
 // outcomes turns successive readings into new outcomes: the first reading of
@@ -85,7 +94,7 @@ func (w *outcomes) see(seq uint8, o Outcome, ok bool) Outcome {
 
 // pollOutcome reads Bobber Marker's outcome blocks four times a second and
 // passes each reading to the FSM, which counts new outcomes and waits for them
-// before it casts again.
+// before it casts again, and waits while the character eats.
 func (r *run) pollOutcome(window image.Rectangle) {
 	now := time.Now()
 	if now.Before(r.outcomePoll) {
@@ -104,9 +113,13 @@ func (r *run) pollOutcome(window image.Rectangle) {
 	if err != nil {
 		return
 	}
-	seq, o, ok := readOutcome(frame.Image)
+	seq, o, eating, ok := readOutcome(frame.Image)
 	if o = r.outcomes.see(seq, o, ok); ok {
 		e.fsm.EventOutcome(o)
+		if eating != r.eating {
+			r.eating = eating
+			e.fsm.send(evtEating{on: eating})
+		}
 	}
 	if o != OutcomeNone {
 		e.logger.Info("fishing outcome", "outcome", o.String())
